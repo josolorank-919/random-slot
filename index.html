@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 針對 iPhone 優化：禁止縮放，符合螢幕寬度 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>The Selection</title>
+
+    <!-- PWA / iOS App 設定 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="抽獎拉霸">
+    
+    <!-- App 圖示 (建議準備一張 180x180 png 命名為 icon.png 放在同目錄) -->
+    <link rel="apple-touch-icon" href="icon.png">
+
+    <style>
+        :root {
+            --bg: #f5f3f0;
+            --machine-body: #e9e4df;
+            --slot-bg: #ffffff;
+            --text: #5d5751;
+            --accent: #b2a496;
+            --border: #dcd4cc;
+        }
+
+        body {
+            background-color: var(--bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Optima', 'Candara', 'Palatino', serif;
+            color: var(--text);
+            /* 防止 iOS 長按彈出選單與文字選取 */
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+            width: 100%;
+        }
+
+        .title {
+            font-size: 1rem;
+            letter-spacing: 0.4rem;
+            margin-bottom: 40px;
+            font-weight: 300;
+            opacity: 0.7;
+        }
+
+        .slot-frame {
+            background: var(--machine-body);
+            padding: 25px;
+            border-radius: 60px;
+            box-shadow: 15px 15px 40px #d1ccc6, -15px -15px 40px #ffffff;
+            border: 1px solid var(--border);
+            display: inline-block;
+            position: relative;
+        }
+
+        .slot-window {
+            width: 180px;
+            height: 240px;
+            background: var(--slot-bg);
+            border-radius: 30px;
+            overflow: hidden;
+            position: relative;
+            perspective: 1200px;
+            border: 1px solid var(--border);
+            box-shadow: inset 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        .slot-window::after {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(0,0,0,0.12) 0%,
+                transparent 20%,
+                transparent 80%,
+                rgba(0,0,0,0.12) 100%
+            );
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .ring {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 80px;
+            margin-top: -40px;
+            transform-style: preserve-3d;
+            transition: transform 5s cubic-bezier(0.1, 0, 0.1, 1);
+            will-change: transform;
+        }
+
+        .name-item {
+            position: absolute;
+            width: 100%;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8rem;
+            font-weight: 300;
+            backface-visibility: hidden;
+            letter-spacing: 1px;
+        }
+
+        .indicator-line {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            height: 70px;
+            border-top: 1px solid rgba(178, 164, 150, 0.2);
+            border-bottom: 1px solid rgba(178, 164, 150, 0.2);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .spin-btn {
+            margin-top: 50px;
+            padding: 15px 60px;
+            background-color: var(--machine-body);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            color: var(--text);
+            font-size: 0.9rem;
+            letter-spacing: 4px;
+            cursor: pointer;
+            box-shadow: 6px 6px 15px #d1ccc6, -6px -6px 15px #ffffff;
+            transition: all 0.3s ease;
+            /* 防止 iOS 點擊時出現灰色背景 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .spin-btn:active {
+            box-shadow: inset 2px 2px 5px #d1ccc6, inset -2px -2px 5px #ffffff;
+            transform: translateY(2px);
+        }
+
+        .spin-btn:disabled {
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="title">THE SELECTION</div>
+
+    <div class="slot-frame">
+        <div class="slot-window">
+            <div class="indicator-line"></div>
+            <div class="ring" id="ring"></div>
+        </div>
+    </div>
+
+    <br>
+    <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+</div>
+
+<script>
+    const names = ["MIN", "Jill", "Ariel", "Han", "Yu", "Jo", "LU"];
+    const ring = document.getElementById('ring');
+    const spinBtn = document.getElementById('spinBtn');
+    
+    const totalItems = names.length;
+    const angleStep = 360 / totalItems;
+    const radius = 110;
+
+    let currentRotation = 0;
+
+    function init() {
+        let html = '';
+        for (let i = 0; i < totalItems; i++) {
+            const angle = i * angleStep;
+            html += `
+                <div class="name-item" style="transform: rotateX(${-angle}deg) translateZ(${radius}px);">
+                    ${names[i]}
+                </div>
+            `;
+        }
+        ring.innerHTML = html;
+    }
+
+    function spin() {
+        spinBtn.disabled = true;
+        const targetIndex = 6; // 固定停在 LU
+        const extraRounds = 10;
+        
+        const currentModAngle = currentRotation % 360;
+        const baseSpin = extraRounds * 360;
+        const targetAngle = targetIndex * angleStep;
+        
+        const rotationToAdd = baseSpin + (targetAngle - currentModAngle) + (currentModAngle > targetAngle ? 360 : 0);
+        
+        currentRotation += rotationToAdd;
+        ring.style.transform = `rotateX(${currentRotation}deg)`;
+
+        setTimeout(() => {
+            spinBtn.disabled = false;
+        }, 5000);
+    }
+
+    init();
+
+    // 防止 iOS 下拉刷新的行為
+    document.addEventListener('touchmove', function(e) {
+        if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+</script>
+
+</body>
+</html>
